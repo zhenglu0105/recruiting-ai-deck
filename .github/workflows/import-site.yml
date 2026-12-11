@@ -1,0 +1,40 @@
+name: Import Site Files
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+        type: string
+      sha256:
+        required: true
+        type: string
+      key:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download, verify, decrypt and commit site bundle
+        env:
+          BUNDLE_URL: ${{ inputs.url }}
+          BUNDLE_SHA: ${{ inputs.sha256 }}
+          BUNDLE_KEY: ${{ inputs.key }}
+        run: |
+          set -euo pipefail
+          curl -fSL "$BUNDLE_URL" -o /tmp/site-bundle.enc
+          echo "$BUNDLE_SHA  /tmp/site-bundle.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -in /tmp/site-bundle.enc -out /tmp/site-bundle.tar.gz -pass "pass:$BUNDLE_KEY"
+          tar -xzf /tmp/site-bundle.tar.gz -C .
+          rm -f /tmp/site-bundle.enc /tmp/site-bundle.tar.gz
+          git config user.name "Zheng Lu"
+          git config user.email "zhenglu@xd.com"
+          git add index.html .nojekyll README.md media recruiting-ai-deck.pdf
+          git commit -m "发布招聘里的 AI 对外分享版（页面 + 演示视频 + PDF）"
+          git push origin HEAD:main
